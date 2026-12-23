@@ -3,7 +3,7 @@ _system_check() {
 	local cur=${COMP_WORDS[COMP_CWORD]} state=${XDG_STATE_HOME:-$HOME/.local/state}/system-check
 	COMPREPLY=()
 	if [ "$COMP_CWORD" = 1 ]; then
-		mapfile -t COMPREPLY < <(compgen -W '-v --json --now --root --watch --help list known baseline solved forget' -- "$cur")
+		mapfile -t COMPREPLY < <(compgen -W '-v --json --now --root --watch --help --version list known baseline solved forget' -- "$cur")
 		return
 	fi
 	# IDs contain a colon, which readline takes for the end of a word

@@ -1,0 +1,25 @@
+Source: system-check
+Section: admin
+Priority: optional
+Maintainer: KaiserGcmn <239680787+KaiserGcmn@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), python3:any
+Standards-Version: 4.7.0
+Homepage: https://github.com/KaiserGcmn/system-check
+Vcs-Git: https://github.com/KaiserGcmn/system-check.git
+Vcs-Browser: https://github.com/KaiserGcmn/system-check
+Rules-Requires-Root: no
+
+Package: system-check
+Architecture: all
+Depends: ${misc:Depends}, python3 (>= 3.9), systemd-sysv | cron | cron-daemon
+Recommends: libnotify-bin
+Suggests: smartmontools, prometheus-node-exporter
+Description: notice when an update undoes a local change
+ Settings changed by hand, patched drivers and workarounds disappear quietly
+ when an update replaces a file. system-check keeps a list of these changes as
+ small shell tests, runs them all the time and says what is wrong, why it
+ matters and how to repair it.
+ .
+ It also counts known failure messages in the systemd journal or in the log
+ files, reports kernel errors not seen before, and finds DKMS drivers that are
+ missing for an installed kernel. It only reads and changes nothing.

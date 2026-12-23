@@ -703,7 +703,8 @@ class Files(AsUser):
                 make = ['make', '-s', '-C', TOP, 'DESTDIR=' + d, 'SCHEDULER=' + scheduler]
                 conf = d + '/etc/system-check/checks.conf'
                 subprocess.run([*make, 'install', 'install-autostart'], check=True, capture_output=True)
-                for path in (timer, 'usr/local/bin/system-check', 'etc/apt/apt.conf.d/80system-check'):
+                for path in (timer, 'usr/local/bin/system-check', 'etc/apt/apt.conf.d/80system-check',
+                             'usr/local/share/man/man1/system-check.1'):
                     self.assertTrue(os.path.exists(f'{d}/{path}'), path)
                 with open(conf, 'a') as f:
                     f.write('# mine\n')
@@ -715,13 +716,40 @@ class Files(AsUser):
                 self.assertEqual(left, [conf])
                 os.remove(conf)
 
+    def text(self, name):
+        with open(os.path.join(TOP, name)) as f:
+            return f.read()
+
     def test_documentation_names_every_command(self):
-        with open(TOP + '/README.md') as f:
-            readme = f.read()
-        doc = load().__doc__
-        for command in re.findall(r'(?m)^  system-check (\S+)', doc):
-            if not command.startswith('('):
-                self.assertIn(command, readme, command)
+        commands = [c for c in re.findall(r'(?m)^  system-check (\S+)', load().__doc__)]
+        self.assertGreater(len(commands), 8)
+        manual = self.text('contrib/system-check.1').replace('\\-', '-')
+        for command in commands:
+            self.assertIn(command, self.text('README.md'), command)
+            self.assertIn(command, manual, command)
+            if command != '--hook':         # nobody types it
+                self.assertIn(command, self.text('contrib/completion.bash'), command)
+
+    def test_one_version_everywhere(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(load().main(['system-check', '--version']), 0)
+        version = out.getvalue().split()[1]
+        self.assertEqual(re.match(r'system-check \((.+?)\)', self.text('debian/changelog'))[1], version)
+        self.assertEqual(re.search(r'(?m)^## (\S+)', self.text('CHANGELOG.md'))[1], version)
+        self.assertIn(f'"system-check {version}"', self.text('contrib/system-check.1').splitlines()[0])
+
+    def test_another_prefix_is_used_everywhere(self):
+        with tempfile.TemporaryDirectory() as d:
+            for sub in ('etc/apt/apt.conf.d', 'etc/kernel/postinst.d', 'etc/pacman.conf'):
+                os.makedirs(f'{d}/{sub}')
+            subprocess.run(['make', '-s', '-C', TOP, 'DESTDIR=' + d, 'PREFIX=/usr', 'install-autostart', 'install-cron',
+                            'SCHEDULER=systemd', 'install'], check=True, capture_output=True)
+            files = [os.path.join(r, f) for r, _, fs in os.walk(d + '/etc') for f in fs]
+            self.assertEqual(len(files), 8)
+            for path in files:
+                with open(path) as f:
+                    self.assertNotIn('/usr/local/bin', f.read(), path)
 
 
 if __name__ == '__main__':

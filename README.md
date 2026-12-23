@@ -28,17 +28,25 @@ time and says what is wrong, why it matters and how to repair it.
 
 ## Install
 
-Needs Python 3.9 or newer.
+**Debian, Ubuntu, Devuan and relatives:** a package without dependencies except Python.
+
+    wget https://github.com/KaiserGcmn/system-check/releases/latest/download/system-check.deb
+    sudo apt install ./system-check.deb
+
+The package is built and tested by GitHub from the tagged source. `gh attestation verify system-check.deb --repo
+KaiserGcmn/system-check` proves that, and `SHA256SUMS` is next to it.
+
+**Everywhere, from the source** (Python 3.9 or newer):
 
     git clone https://github.com/KaiserGcmn/system-check
     cd system-check
     make check            # the tests; they change nothing
     sudo make install
 
-This installs `/usr/local/bin/system-check`, the checks in `/etc/system-check`, a systemd timer or a cron file for the
-root part (`SCHEDULER=cron` or `systemd` chooses it by hand) and hooks that check again after every package update (apt,
-pacman) and after a kernel is installed. An existing `checks.conf` is kept. `sudo make uninstall` removes everything but
-your checks.
+Both ways install the program, the checks in `/etc/system-check`, a systemd timer or a cron file for the root part, and
+hooks that check again after every package update (apt, pacman) and after a kernel is installed. An existing
+`checks.conf` is kept. From the source the program goes to `/usr/local/bin`; `SCHEDULER=cron` or `systemd` chooses the
+timer by hand, and `sudo make uninstall` removes everything but your checks. Do that before you change to the package.
 
 Then look at the first result, and mark the kernel errors that were there from the start as known:
 
@@ -59,6 +67,7 @@ Then look at the first result, and mark the kernel errors that were there from t
 | `system-check --watch` | stay in a desktop session, check every 10 minutes and after updates, and show a notification for each new problem |
 | `system-check --root` | the root part; the timer runs it every 15 minutes |
 | `system-check --hook` | the package manager calls it |
+| `system-check --version` | the version |
 
 ## Write a check
 
@@ -118,8 +127,8 @@ root and one group can read it (the first of `sudo`, `wheel`, `adm` that exists;
 
 ## Desktop, status bar, server
 
-- **Notifications:** `sudo make install-autostart` starts `--watch` in desktops that use `/etc/xdg/autostart`. In a
-  window manager, start `system-check --watch &` with the session. Needs `notify-send`.
+- **Notifications:** copy `/usr/share/doc/system-check/examples/system-check.desktop` to `~/.config/autostart/`, or use
+  `sudo make install-autostart` for all users; desktops then start `--watch` with the session. In a window manager, start `system-check --watch &` with the session. Needs `notify-send`.
 - **Status bar:** `$XDG_RUNTIME_DIR/system-check` holds a line such as `2 PROBLEMS`, and exists only while there are any.
   `~/.local/state/system-check/state.json` has all the details.
 - **Server:** as root, `system-check` runs both parts and prints one report. For Prometheus, set `metrics` in
@@ -144,6 +153,11 @@ root and one group can read it (the first of `sudo`, `wheel`, `adm` that exists;
 ## Tests
 
 `make check` runs them, without root and in temporary folders. The root part is tested as a whole in a user namespace.
+On every push GitHub also builds the package, checks it with lintian, and installs and removes it on each supported
+Debian and Ubuntu. `make deb` builds it here (needs debhelper).
+
+A release is a tag: the version in `system-check`, `debian/changelog` and `CHANGELOG.md` is raised, and `git push origin
+v1.0.0` makes GitHub test, build and publish it.
 
 ## License
 

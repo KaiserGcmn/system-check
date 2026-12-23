@@ -1,0 +1,94 @@
+.TH SYSTEM-CHECK 1 "2026-12-23" "system-check 1.0.0" "User Commands"
+.SH NAME
+system-check \- notice when an update undoes a local change
+.SH SYNOPSIS
+.B system-check
+.RB [ \-v " | " \-\-json ]
+.br
+.B system-check
+.IR COMMAND " [" ARGUMENT ]
+.SH DESCRIPTION
+Settings changed by hand, patched drivers and workarounds disappear quietly when an
+update replaces a file.
+.B system-check
+tests each change listed in
+.IR /etc/system-check/checks.conf ,
+counts known failure messages in the logs of the last 24 hours, and reports kernel
+errors not seen before.
+It prints every problem with the text that says how to repair it.
+It only reads and changes nothing.
+.PP
+A check that fails is run again after 15 seconds and counts only if it fails again.
+.SH COMMANDS
+.TP
+.RB "(none), " \-v ", " \-\-json
+Check now and print the problems, every check, or the results for programs.
+.TP
+.B list
+List the checks.
+.TP
+.BI known " ID \fR[\fPNOTE\fR]"
+A new kernel error is harmless: stop reporting it.
+.TP
+.B baseline
+Mark every kernel error of this boot as known.
+.TP
+.BI solved " ID"
+The cause of a log message or kernel error is gone: only later ones count.
+.TP
+.BI forget " ID"
+Take back
+.B known
+or
+.BR solved .
+.TP
+.B \-\-now
+Check now and update the results for the desktop.
+.TP
+.B \-\-watch
+Stay in a desktop session, check every 10 minutes and after package updates, and show a
+notification for each new problem.
+.TP
+.B \-\-root
+The root part: the logs, kernel errors and the checks marked
+.BR "root = yes" .
+A timer runs it every 15 minutes.
+.TP
+.B \-\-hook
+Called by the package manager: check again once it is done.
+.TP
+.B \-\-version
+Print the version.
+.SH WRITING A CHECK
+.nf
+[ssh-hardening]
+title = The SSH server allows passwords
+root = yes
+test = sshd -T | grep -qx 'passwordauthentication no'
+fix = Check /etc/ssh/sshd_config.d
+.fi
+.PP
+The top of
+.I checks.conf
+explains every key, and
+.I /usr/share/doc/system-check/examples
+has more checks.
+.SH EXIT STATUS
+0 without a problem, 1 with a problem, 2 for a wrong command.
+.SH ENVIRONMENT
+.TP
+.B SYSTEM_CHECK_CONF
+Another checks file, to try it before it is installed. Ignored for root.
+.SH FILES
+.TP
+.IR /etc/system-check/checks.conf ", " /etc/system-check/checks.d/*.conf
+The checks. Only root may be able to write to them.
+.TP
+.I /var/lib/system-check/root.json
+Results of the root part.
+.TP
+.I ~/.local/state/system-check/state.json
+All results of the last check.
+.TP
+.I $XDG_RUNTIME_DIR/system-check
+A line such as "2 PROBLEMS" for a status bar, only while there are problems.

@@ -1,9 +1,13 @@
 name: tests
-on: [push, pull_request]
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_call:
 permissions:
   contents: read
 jobs:
-  distributions:
+  suite:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -15,28 +19,88 @@ jobs:
           - {image: 'fedora:latest', setup: 'dnf install -y python3 make util-linux'}
           - {image: 'archlinux:latest', setup: 'pacman -Syu --noconfirm python make'}
     container: ${{ matrix.image }}
+    name: suite (${{ matrix.image }})
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: ${{ matrix.setup }}
       - run: make check
-  systemd:
+
+  lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - run: shellcheck contrib/kernel-hook contrib/smartd-hook contrib/completion.bash debian/postinst debian/postrm
+      - run: pipx run ruff check --line-length 120 --select E,F,W,B,UP --target-version py39 system-check tests
+
+  package:
+    runs-on: ubuntu-latest
+    container: debian:13
+    steps:
+      - uses: actions/checkout@v7
+      - run: apt-get update && apt-get install -y --no-install-recommends build-essential debhelper lintian python3
+      - run: make deb
+      - run: lintian --allow-root --info --display-info --fail-on error,warning build/*.deb
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: build/*.deb
+          if-no-files-found: error
+
+  install:
+    needs: package
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['debian:12', 'debian:13', 'ubuntu:22.04', 'ubuntu:24.04']
+    container: ${{ matrix.image }}
+    name: install (${{ matrix.image }}, cron)
+    steps:
+      - uses: actions/download-artifact@v8
+        with: {name: package, path: /tmp/package}
+      - run: apt-get update && apt-get install -y --no-install-recommends cron
+      - run: apt-get install -y --no-install-recommends /tmp/package/*.deb
+      - name: The root part runs by itself after the installation
+        run: |
+          for i in $(seq 60); do [ -e /var/lib/system-check/root.json ] && break; sleep 1; done
+          cat /var/lib/system-check/root.json
+      - name: The line for cron works
+        run: |
+          rm /var/lib/system-check/root.json
+          sed -n 's,^\*/15 \* \* \* \* root ,,p' /etc/cron.d/system-check | sh -ex
+          ls -l /var/lib/system-check/root.json
+      - run: system-check --version && system-check list && (system-check -v || true)
+      - name: Nothing is left after a purge
+        run: |
+          apt-get purge -y system-check
+          left=$(find /etc /usr /var /run -name '*system-check*' -not -path '/var/cache/*'); echo "$left"; [ -z "$left" ]
+
+  systemd:
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: {name: package, path: /tmp/package}
       - run: make check
-      - name: Install it and find a kernel message in the journal
+      - name: From the source
         run: |
           sudo make install
-          sudo systemctl start system-check.service
           systemctl is-active system-check.timer
+          sudo ls -l /var/lib/system-check/root.json
+          sudo make uninstall
+          sudo rm -r /etc/system-check
+      - name: From the package
+        run: |
+          sudo apt-get install -y --no-install-recommends /tmp/package/*.deb
+          systemctl is-active system-check.timer
+          systemctl is-enabled system-check.timer
+          sudo ls -l /var/lib/system-check/root.json
+      - name: Find a kernel message in the journal
+        run: |
           echo 'I/O error, dev sdz, sector 1' | sudo tee /dev/kmsg
           sleep 3
           sudo env -u SUDO_UID system-check -v | tee report || true
           grep -E '^FAIL +log:disk-error' report
-          sudo make uninstall
-  lint:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: shellcheck contrib/kernel-hook contrib/smartd-hook contrib/completion.bash
-      - run: pipx run ruff check --line-length 120 --select E,F,W,B,UP --target-version py39 system-check tests
+          sudo apt-get purge -y system-check
+          ! systemctl is-active system-check.timer

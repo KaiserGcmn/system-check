@@ -1,0 +1,33 @@
+# git push origin v1.0.0: test, build, and publish the package as a release
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+  publish:
+    needs: tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: {name: package, path: package}
+      - name: The tag, the package and the changelog have the same version
+        run: |
+          test "v$(dpkg-deb -f package/*.deb Version)" = "$GITHUB_REF_NAME"
+          awk -v v="${GITHUB_REF_NAME#v}" '/^## /{p = $2 == v; next} p' CHANGELOG.md > notes.md
+          grep . notes.md
+      - run: mv package/*.deb system-check.deb && sha256sum system-check.deb > SHA256SUMS && cat SHA256SUMS
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: system-check.deb
+      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "system-check ${GITHUB_REF_NAME#v}" --notes-file notes.md system-check.deb SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}

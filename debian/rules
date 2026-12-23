@@ -1,0 +1,9 @@
+#!/usr/bin/make -f
+P = debian/system-check
+
+%:
+	dh $@
+
+override_dh_auto_install:
+	mkdir -p $(P)/etc/apt/apt.conf.d $(P)/etc/kernel/postinst.d
+	$(MAKE) install DESTDIR=$(CURDIR)/$(P) PREFIX=/usr SCHEDULER=systemd UNITS=$(CURDIR)/$(P)/usr/lib/systemd/system
