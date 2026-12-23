@@ -33,7 +33,8 @@ time and says what is wrong, why it matters and how to repair it.
     wget https://github.com/KaiserGcmn/system-check/releases/latest/download/system-check.deb
     sudo apt install ./system-check.deb
 
-GitHub builds and tests the package from the tagged source. This proves it for the file you have:
+GitHub builds and tests the package from the tagged source. This proves it for the file you have
+(gh 2.49 or newer):
 
     gh attestation verify system-check.deb --repo KaiserGcmn/system-check
 
