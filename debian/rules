@@ -7,3 +7,7 @@ P = debian/system-check
 override_dh_auto_install:
 	mkdir -p $(P)/etc/apt/apt.conf.d $(P)/etc/kernel/postinst.d
 	$(MAKE) install DESTDIR=$(CURDIR)/$(P) PREFIX=/usr SCHEDULER=systemd UNITS=$(CURDIR)/$(P)/usr/lib/systemd/system
+
+# CHANGELOG.md stays a file of its own; the changelog of the package is debian/changelog
+override_dh_installchangelogs:
+	dh_installchangelogs --exclude=CHANGELOG.md
