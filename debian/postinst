@@ -2,7 +2,7 @@
 set -e
 #DEBHELPER#
 # The first results, once dpkg is done. The hook runs in the background and never fails.
-if [ "$1" = configure ] && [ ! -d /run/systemd/system ]; then
+if [ "$1" = configure ]; then
 	/usr/bin/system-check --hook
 fi
 exit 0

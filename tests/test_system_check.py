@@ -664,6 +664,24 @@ class Files(AsUser):
                     self.assertEqual((p.returncode, p.stderr), (0, ''), check['id'])
                     self.assertTrue(check['fix'], check['id'])
 
+    def test_read_only_check(self):
+        sc = load()
+        sc.CONF, sc.CONF_DIR = TOP + '/checks.conf', '/nonexistent'
+        test = next(c['test'] for c in sc.Config().contracts if c['id'] == 'read-only')
+        self.assertTrue(sc.run_test(test)[0])
+        for line, ok in (
+                ('25 1 259:2 / / rw,relatime shared:1 - ext4 /dev/sda2 rw,errors=remount-ro', True),
+                ('25 1 259:2 / / rw,relatime shared:1 - ext4 /dev/sda2 ro,errors=remount-ro', False),   # after errors
+                ('25 1 259:2 / / rw,relatime - ext4 /dev/sda2 rw,emergency_ro,errors=remount-ro', False),   # newer
+                ('25 1 0:30 /@ /data rw,relatime shared:1 master:2 - btrfs /dev/sdb1 ro,ssd,subvol=/@', False),
+                ('90 25 259:2 /x /y ro,relatime - ext4 /dev/sda2 rw,errors=remount-ro', True),          # bind mount
+                ('90 25 259:3 / /mnt ro,relatime - ext4 /dev/sda3 ro,errors=remount-ro', True),         # on purpose
+                ('91 25 7:1 / /snap/x rw,nodev - squashfs /dev/loop1 ro', True)):
+            with self.subTest(line), tempfile.NamedTemporaryFile('w') as f:
+                f.write(line + '\n')
+                f.flush()
+                self.assertEqual(sc.run_test(test.replace('/proc/self/mountinfo', f.name))[0], ok)
+
     def test_log_patterns(self):
         sc = load()
         sc.CONF, sc.CONF_DIR = TOP + '/checks.conf', '/nonexistent'

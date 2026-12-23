@@ -59,7 +59,7 @@ uninstall:
 	rm -f $(DESTDIR)/etc/cron.d/system-check $(DESTDIR)/etc/xdg/autostart/system-check.desktop
 	rm -f $(DESTDIR)/etc/apt/apt.conf.d/80system-check $(DESTDIR)/etc/kernel/postinst.d/zz-system-check
 	rm -f $(DESTDIR)/etc/pacman.d/hooks/system-check.hook
-	rm -rf $(DOC) $(DESTDIR)/var/lib/system-check
+	rm -rf $(DOC) $(DESTDIR)/var/lib/system-check $(DESTDIR)/run/system-check.lock $(DESTDIR)/run/system-check.trigger
 	@echo "Kept: $(CONF) (your checks) and ~/.local/state/system-check"
 
 check:

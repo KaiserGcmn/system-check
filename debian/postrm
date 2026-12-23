@@ -1,7 +1,7 @@
 #!/bin/sh
 set -e
 if [ "$1" = purge ]; then
-	rm -rf /var/lib/system-check
+	rm -rf /var/lib/system-check /run/system-check.lock /run/system-check.trigger
 fi
 #DEBHELPER#
 exit 0
