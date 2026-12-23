@@ -1,0 +1,3 @@
+# system-check, root part: the logs, kernel errors and the checks marked root.
+*/15 * * * * root /usr/local/bin/system-check --root
+@reboot root sleep 90 && /usr/local/bin/system-check --root

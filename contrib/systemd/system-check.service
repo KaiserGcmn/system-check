@@ -1,0 +1,8 @@
+[Unit]
+Description=Check that local changes are still in place (root part)
+Documentation=https://github.com/KaiserGcmn/system-check
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/system-check --root
+Nice=10

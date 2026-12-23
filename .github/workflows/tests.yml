@@ -1,0 +1,42 @@
+name: tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  distributions:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {image: 'debian:12', setup: 'apt-get update && apt-get install -y --no-install-recommends python3 make'}
+          - {image: 'debian:13', setup: 'apt-get update && apt-get install -y --no-install-recommends python3 make'}
+          - {image: 'ubuntu:24.04', setup: 'apt-get update && apt-get install -y --no-install-recommends python3 make'}
+          - {image: 'fedora:latest', setup: 'dnf install -y python3 make util-linux'}
+          - {image: 'archlinux:latest', setup: 'pacman -Syu --noconfirm python make'}
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: ${{ matrix.setup }}
+      - run: make check
+  systemd:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: make check
+      - name: Install it and find a kernel message in the journal
+        run: |
+          sudo make install
+          sudo systemctl start system-check.service
+          systemctl is-active system-check.timer
+          echo 'I/O error, dev sdz, sector 1' | sudo tee /dev/kmsg
+          sleep 3
+          sudo env -u SUDO_UID system-check -v | tee report || true
+          grep -E '^FAIL +log:disk-error' report
+          sudo make uninstall
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck contrib/kernel-hook contrib/smartd-hook contrib/completion.bash
+      - run: pipx run ruff check --line-length 120 --select E,F,W,B,UP --target-version py39 system-check tests

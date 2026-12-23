@@ -1,0 +1,150 @@
+# system-check
+
+Tells you when an update undoes a change that you made on a Linux computer.
+
+Settings changed by hand, patched drivers and workarounds disappear quietly: a package replaces the file, a new kernel
+comes without the driver, a service starts again. system-check keeps a list of these changes, tests each one all the
+time and says what is wrong, why it matters and how to repair it.
+
+    $ system-check
+    PROBLEM  The patched driver is not loaded  [patched-driver]
+      The version is set with MODULE_VERSION in the patched source, so the driver of the
+      distribution cannot be mistaken for it.
+
+      xyz version '' on 6.12.63+deb13-amd64
+      Fix:
+        sudo dkms autoinstall -k $(uname -r)
+
+    1 of 14 checks found a problem (root part 11:30).
+
+- **Checks** are a few lines of shell in a text file: exit status 0 means that the change is still in place.
+- **Log messages** that you already know as a sign of trouble are counted over the last 24 hours, in the systemd
+  journal or in the files of syslog.
+- **Kernel errors** never seen before are reported once; the harmless ones can be marked as known.
+- **DKMS drivers** that are missing for an installed kernel are found before you restart into it.
+- It only reads. It repairs nothing by itself and hides nothing.
+- One Python file without dependencies, no service that listens to anything, no network access (except the optional
+  comparison of a self-built kernel with kernel.org).
+
+## Install
+
+Needs Python 3.9 or newer.
+
+    git clone https://github.com/KaiserGcmn/system-check
+    cd system-check
+    make check            # the tests; they change nothing
+    sudo make install
+
+This installs `/usr/local/bin/system-check`, the checks in `/etc/system-check`, a systemd timer or a cron file for the
+root part (`SCHEDULER=cron` or `systemd` chooses it by hand) and hooks that check again after every package update (apt,
+pacman) and after a kernel is installed. An existing `checks.conf` is kept. `sudo make uninstall` removes everything but
+your checks.
+
+Then look at the first result, and mark the kernel errors that were there from the start as known:
+
+    system-check -v
+    system-check baseline
+
+## Commands
+
+| Command | |
+|---|---|
+| `system-check` | check now and print the problems; exit status 1 with a problem. `-v` prints every check, `--json` the results for programs |
+| `system-check list` | the checks |
+| `system-check known ID [NOTE]` | a new kernel error is harmless: stop reporting it |
+| `system-check baseline` | mark every kernel error of this boot as known |
+| `system-check solved ID` | the cause of a log message or kernel error is gone: only later ones count |
+| `system-check forget ID` | take back `known` or `solved` |
+| `system-check --now` | check now and update the results for the desktop |
+| `system-check --watch` | stay in a desktop session, check every 10 minutes and after updates, and show a notification for each new problem |
+| `system-check --root` | the root part; the timer runs it every 15 minutes |
+| `system-check --hook` | the package manager calls it |
+
+## Write a check
+
+In `/etc/system-check/checks.conf`, or in any `*.conf` file in `/etc/system-check/checks.d/`:
+
+    [ssh-hardening]
+    title = The SSH server allows passwords
+    about = sshd -T prints the settings that count in the end, with every included file.
+    root = yes
+    test = sshd -T | grep -x 'passwordauthentication no' || { sshd -T | grep passwordauth; exit 1; }
+    fix = Check /etc/ssh/sshd_config.d, then:
+        $ sudo systemctl reload ssh
+
+    [log nvme-timeout]
+    title = The NVMe disk did not answer in time
+    file = kern
+    match = nvme.*: I/O .*timeout
+    more-than = 0
+    fix = Look for a firmware update of the SSD.
+
+The top of [checks.conf](checks.conf) explains every key. [examples](examples) has more: certificates, age of the last
+backup, containers, firewall, patched programs. To try a file before you install it:
+
+    SYSTEM_CHECK_CONF=my.conf system-check -v
+
+Some habits that make a check worth having:
+
+- Test the effect, not only the file: `sshd -T`, `/proc/cmdline`, `/sys/module/NAME/version`.
+- Print what is there instead. It is shown with the problem.
+- Break the thing once on purpose and see that the check fails. A check that cannot fail is worse than none.
+
+## How it works
+
+    timer or cron ─► system-check --root ─► /var/lib/system-check/root.json
+    apt, pacman ───► system-check --hook ─┘             │
+                                                        ▼
+    your session ──► system-check, --watch ─► report, notifications, state.json, status bar
+
+The logs and some tests need root, notifications and your own programs need your session. So the root part writes its
+results to a file, and the part that runs as you adds its own.
+
+- A check that fails is run again after 15 seconds and counts only if it fails again. A service that is restarting
+  raises no alarm.
+- Log positions are remembered (journal cursor, or inode and offset), so each message counts once, also when the log is
+  rotated. A new or changed pattern is counted over the last day at once.
+- Numbers and addresses in kernel errors are removed before they are compared: the same error at another address is not
+  a new one.
+- If the root part stops running, that is a problem too, and so is a mistake in the checks file.
+
+One round of the user part takes about 0.7 s of processor time with 60 checks on a laptop, every 10 minutes.
+
+## Security
+
+The tests in `/etc/system-check` run as root. The program refuses these files if anyone but root can write to them or to
+their folder. Tests run with a fixed `PATH` and an almost empty environment. `root.json` holds kernel messages, so only
+root and one group can read it (the first of `sudo`, `wheel`, `adm` that exists; `group` in `[settings]` changes it).
+
+## Desktop, status bar, server
+
+- **Notifications:** `sudo make install-autostart` starts `--watch` in desktops that use `/etc/xdg/autostart`. In a
+  window manager, start `system-check --watch &` with the session. Needs `notify-send`.
+- **Status bar:** `$XDG_RUNTIME_DIR/system-check` holds a line such as `2 PROBLEMS`, and exists only while there are any.
+  `~/.local/state/system-check/state.json` has all the details.
+- **Server:** as root, `system-check` runs both parts and prints one report. For Prometheus, set `metrics` in
+  `[settings]` to a file in the folder of node_exporter's textfile collector:
+
+      system_check_ok{check="certificates"} 1
+      system_check_log_messages{check="log:nvme-timeout"} 0
+      system_check_kernel_errors 0
+      system_check_last_run_timestamp_seconds 1798014600
+
+- **Disk warnings:** [contrib/smartd-hook](contrib/smartd-hook) passes the warnings of smartd on, for computers without a
+  mail program.
+
+## Where it runs
+
+| | |
+|---|---|
+| Devuan 6 (sysvinit, cron, log files) | in daily use |
+| Debian 13 (systemd, journal only) | tested in a virtual machine: install, journal, apt hook, restart, uninstall |
+| Debian 12, Ubuntu, Fedora, Arch Linux | the test suite, in containers on GitHub |
+
+## Tests
+
+`make check` runs them, without root and in temporary folders. The root part is tested as a whole in a user namespace.
+
+## License
+
+MIT

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=system-check
+Comment=Notifications when a local change was undone or a known failure comes back
+Exec=/usr/local/bin/system-check --watch
+Icon=dialog-warning
+NoDisplay=true

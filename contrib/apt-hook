@@ -1,0 +1,3 @@
+// Check again once dpkg has finished: an update can replace a changed file.
+// It never fails and never makes apt wait.
+DPkg::Post-Invoke { "if [ -x /usr/local/bin/system-check ]; then /usr/local/bin/system-check --hook; fi"; };

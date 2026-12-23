@@ -1,0 +1,10 @@
+#!/bin/sh
+# Keeps the warnings of smartd for system-check, for computers without a mail program.
+# Debian and its relatives: copy it to /etc/smartmontools/run.d/20system-check.
+# Elsewhere: "-m root -M exec /path/to/this/file" in smartd.conf.
+set -eu
+[ "${SMARTD_FAILTYPE:-}" != EmailTest ] || exit 0
+dir=/var/lib/disk-warning
+mkdir -p "$dir"
+printf '%s  %s\n' "$(date '+%F %H:%M')" \
+	"$(printf '%s' "${SMARTD_MESSAGE:-smartd gave no details}" | tr -s '\n\t' '  ')" >> "$dir/warning"

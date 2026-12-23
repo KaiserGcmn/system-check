@@ -1,0 +1,4 @@
+#!/bin/sh
+# Check again after a kernel is installed, also by dpkg -i (apt's hook does not run then).
+[ -x /usr/local/bin/system-check ] && /usr/local/bin/system-check --hook
+exit 0
