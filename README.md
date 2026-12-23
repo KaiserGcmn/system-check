@@ -33,8 +33,9 @@ time and says what is wrong, why it matters and how to repair it.
     wget https://github.com/KaiserGcmn/system-check/releases/latest/download/system-check.deb
     sudo apt install ./system-check.deb
 
-The package is built and tested by GitHub from the tagged source. `gh attestation verify system-check.deb --repo
-KaiserGcmn/system-check` proves that, and `SHA256SUMS` is next to it.
+GitHub builds and tests the package from the tagged source. This proves it for the file you have:
+
+    gh attestation verify system-check.deb --repo KaiserGcmn/system-check
 
 **Everywhere, from the source** (Python 3.9 or newer):
 
@@ -48,7 +49,7 @@ hooks that check again after every package update (apt, pacman) and after a kern
 `checks.conf` is kept. From the source the program goes to `/usr/local/bin`; `SCHEDULER=cron` or `systemd` chooses the
 timer by hand, and `sudo make uninstall` removes everything but your checks. Do that before you change to the package.
 
-Then look at the first result, and mark the kernel errors that were there from the start as known:
+After about half a minute, look at the first result, and mark the kernel errors that were there from the start as known:
 
     system-check -v
     system-check baseline
@@ -148,7 +149,9 @@ root and one group can read it (the first of `sudo`, `wheel`, `adm` that exists;
 |---|---|
 | Devuan 6 (sysvinit, cron, log files) | in daily use |
 | Debian 13 (systemd, journal only) | tested in a virtual machine: install, journal, apt hook, restart, uninstall |
-| Debian 12, Ubuntu, Fedora, Arch Linux | the test suite, in containers on GitHub |
+| Ubuntu 24.04 (systemd) | on every push: install from the source and from the package, journal, uninstall |
+| Debian 12 and 13, Ubuntu 22.04 and 24.04 (cron) | on every push: install and purge the package |
+| Fedora, Arch Linux | on every push: the test suite |
 
 ## Tests
 

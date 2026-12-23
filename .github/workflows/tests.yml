@@ -82,7 +82,11 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with: {name: package, path: /tmp/package}
-      - run: make check
+      - name: The tests, none of them skipped
+        run: |
+          sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0
+          make check 2>&1 | tee result
+          ! grep -i skipped result
       - name: From the source
         run: |
           sudo make install
